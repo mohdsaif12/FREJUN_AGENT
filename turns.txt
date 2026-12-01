@@ -1,0 +1,7 @@
+Hi, is this Saif? This is Alex calling from Northwind Technologies about the Frontend Developer role—just checking if now’s a good time to talk?
+Great, thanks. So this role is all about building the main customer-facing web app, using React and TypeScript. Most of the work is making sure the UI feels really fast and clean.
+Cool. So just to get a sense of where you’re coming from—how long have you been working on web interfaces, roughly?
+Okay, got it. What kind of stuff are you working on right now? Is it, um mostly React and JavaScript, or something else?
+Right, so is that mostly building front-end features, or more like, uh fixing bugs and things like that? What’s your day-to-day look like?
+Okay, so you’re doing the front-end build from the design side, then. Are you working with a framework like React at all, or is it just, um plain JavaScript so far?
+Got it. So you’ve been hands-on with React and actually building out the designs. That lines up with what this team is doing too.

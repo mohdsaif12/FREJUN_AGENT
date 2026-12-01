@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Screening call console</title>
+<style>
+  :root {
+    --bg: #0b0d10;
+    --panel: #14171c;
+    --panel-2: #191d23;
+    --line: #262b33;
+    --text: #e8eaed;
+    --muted: #949aa4;
+    --accent: #5b8cff;
+    --good: #3ecf8e;
+    --warn: #f0b429;
+    --bad: #f2555a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 ui-sans-serif, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 32px 24px 64px; }
+  header { display: flex; align-items: baseline; gap: 12px; margin-bottom: 4px; }
+  h1 { font-size: 20px; margin: 0; font-weight: 600; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 24px; }
+  .grid { display: grid; grid-template-columns: 360px 1fr; gap: 20px; align-items: start; }
+  @media (max-width: 880px) { .grid { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 12px; padding: 18px;
+  }
+  .card h2 {
+    font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--muted); margin: 0 0 14px; font-weight: 600;
+  }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 12px 0 5px; }
+  input[type=text] {
+    width: 100%; padding: 9px 11px; border-radius: 8px;
+    border: 1px solid var(--line); background: #0f1216; color: var(--text);
+    font-size: 14px;
+  }
+  input[type=text]:focus { outline: none; border-color: var(--accent); }
+  .row { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 13px; }
+  button {
+    width: 100%; margin-top: 18px; padding: 11px 14px; border-radius: 8px;
+    border: 1px solid transparent; background: var(--accent); color: #0b0d10;
+    font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.ghost { background: transparent; border-color: var(--line); color: var(--text); }
+  .status { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #555c66; flex: none; }
+  .dot.live { background: var(--good); box-shadow: 0 0 0 4px rgba(62,207,142,0.15); }
+  .dot.wait { background: var(--warn); }
+  .dot.err { background: var(--bad); }
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line);
+            border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  @media (max-width: 560px) { .fields { grid-template-columns: 1fr; } }
+  .f { background: var(--panel-2); padding: 11px 13px; min-height: 58px; }
+  .f .k { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .f .v { font-size: 14px; margin-top: 3px; word-break: break-word; }
+  .f .v.empty { color: #5d646e; }
+  .f.fresh { animation: flash 1.1s ease-out; }
+  @keyframes flash { from { background: #1d2a3d; } to { background: var(--panel-2); } }
+  .f.wide { grid-column: 1 / -1; }
+  .pill {
+    display: inline-block; padding: 2px 9px; border-radius: 999px;
+    font-size: 12px; font-weight: 600;
+  }
+  .pill.qualified { background: rgba(62,207,142,0.14); color: var(--good); }
+  .pill.needs_review { background: rgba(240,180,41,0.14); color: var(--warn); }
+  .pill.not_qualified { background: rgba(242,85,90,0.14); color: var(--bad); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .chip { background: #222733; border: 1px solid var(--line); border-radius: 6px;
+          padding: 2px 8px; font-size: 12px; }
+  .tx { max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+  .t { display: flex; gap: 10px; font-size: 14px; }
+  .t .who { flex: none; width: 64px; font-size: 11px; text-transform: uppercase;
+            letter-spacing: 0.06em; color: var(--muted); padding-top: 3px; }
+  .t.assistant .who { color: var(--accent); }
+  .empty-note { color: #5d646e; font-size: 13px; }
+  ul.reasons { margin: 4px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px; }
+  pre.tail { white-space: pre-wrap; font-size: 11px; color: var(--muted);
+             max-height: 150px; overflow: auto; margin: 10px 0 0; }
+  .spacer { height: 20px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Screening call console</h1>
+    <span class="sub" id="brief-line"></span>
+  </header>
+  <div class="sub">
+    Browser-to-agent demo. No phone number is involved: your mic is the candidate's
+    line. Everything on the right is what the agent captured in memory during the call.
+  </div>
+
+  <div class="grid">
+    <div>
+      <div class="card">
+        <h2>New call</h2>
+        <label for="name">Candidate name</label>
+        <input id="name" type="text" placeholder="e.g. Priya Sharma" autocomplete="off" />
+        <label for="role">Role (optional)</label>
+        <input id="role" type="text" placeholder="Frontend Developer" autocomplete="off" />
+        <label for="company">Company (optional)</label>
+        <input id="company" type="text" placeholder="Northwind Technologies" autocomplete="off" />
+        <div class="row">
+          <input id="comp" type="checkbox" checked />
+          <label for="comp" style="margin:0">Allow salary questions</label>
+        </div>
+        <button id="start">Start call</button>
+        <button id="end" class="ghost" disabled>End call</button>
+        <div class="spacer"></div>
+        <div class="status"><span class="dot" id="dot"></span><span id="state">Idle</span></div>
+      </div>
+
+      <div class="spacer"></div>
+
+      <div class="card">
+        <h2>Agent worker</h2>
+        <div class="status"><span class="dot" id="wdot"></span><span id="wstate">checking…</span></div>
+        <pre class="tail" id="wtail"></pre>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <h2>Captured record <span id="rec-status" class="sub"></span></h2>
+        <div class="fields" id="fields"></div>
+      </div>
+
+      <div class="spacer"></div>
+
+      <div class="card">
+        <h2>Transcript</h2>
+        <div class="tx" id="tx"><div class="empty-note">Nothing yet.</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.umd.min.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const LK = window.LivekitClient;
+
+let room = null;
+let callId = null;
+let poller = null;
+let lastValues = {};   // field -> last rendered value, for the highlight animation
+let audioEls = [];
+
+const FIELDS = [
+  ["candidate_name", "Name"],
+  ["current_role", "Current role"],
+  ["current_employer", "Employer"],
+  ["total_experience_years", "Total experience"],
+  ["relevant_experience_years", "Relevant experience"],
+  ["current_location", "Location"],
+  ["notice_period", "Notice period"],
+  ["earliest_start_date", "Earliest start"],
+  ["current_compensation", "Current salary"],
+  ["expected_compensation", "Salary expectation"],
+  ["willing_to_relocate", "Would relocate"],
+  ["interested", "Interested"],
+];
+
+function fmt(value) {
+  if (value === null || value === undefined || value === "") return null;
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  return String(value);
+}
+
+function setState(text, cls) {
+  $("state").textContent = text;
+  $("dot").className = "dot" + (cls ? " " + cls : "");
+}
+
+function renderRecord(record) {
+  const cand = record.candidate || {};
+  const host = $("fields");
+  const parts = [];
+
+  for (const [key, label] of FIELDS) {
+    let shown = fmt(cand[key]);
+    if ((key === "total_experience_years" || key === "relevant_experience_years") && shown) {
+      shown += " yrs";
+    }
+    const fresh = shown && lastValues[key] !== undefined && lastValues[key] !== shown;
+    lastValues[key] = shown;
+    parts.push(
+      '<div class="f' + (fresh ? " fresh" : "") + '"><div class="k">' + label + "</div>" +
+      '<div class="v' + (shown ? "" : " empty") + '">' + (shown ? esc(shown) : "—") + "</div></div>"
+    );
+  }
+
+  const skills = cand.key_skills || [];
+  parts.push(
+    '<div class="f wide"><div class="k">Skills</div>' +
+    (skills.length
+      ? '<div class="chips">' + skills.map((s) => '<span class="chip">' + esc(s) + "</span>").join("") + "</div>"
+      : '<div class="v empty">—</div>') +
+    "</div>"
+  );
+
+  const status = cand.qualification_status;
+  const reasons = cand.qualification_reasons || [];
+  parts.push(
+    '<div class="f wide"><div class="k">Qualification (internal)</div>' +
+    (status
+      ? '<div class="v"><span class="pill ' + esc(status) + '">' + esc(status.replace(/_/g, " ")) + "</span></div>"
+      : '<div class="v empty">not scored yet</div>') +
+    (reasons.length
+      ? '<ul class="reasons">' + reasons.map((r) => "<li>" + esc(r) + "</li>").join("") + "</ul>"
+      : "") +
+    "</div>"
+  );
+
+  const open = cand.open_questions || [];
+  if (open.length) {
+    parts.push(
+      '<div class="f wide"><div class="k">Questions for the human team</div>' +
+      '<ul class="reasons">' + open.map((q) => "<li>" + esc(q) + "</li>").join("") + "</ul></div>"
+    );
+  }
+
+  if (record.callback_requested_at) {
+    parts.push(
+      '<div class="f wide"><div class="k">Callback requested</div><div class="v">' +
+      esc(record.callback_requested_at) + "</div></div>"
+    );
+  }
+
+  host.innerHTML = parts.join("");
+
+  const label = {
+    dialling: "waiting for the agent to join",
+    waiting: "waiting for the agent to join",
+    in_progress: "live",
+    ended: "call ended" + (record.ended_reason ? " — " + record.ended_reason.replace(/_/g, " ") : ""),
+  }[record.status] || "";
+  $("rec-status").textContent = label ? "· " + label : "";
+
+  const brief = record.brief || (record.requested && record.requested.brief) || {};
+  $("brief-line").textContent = brief.job_role
+    ? brief.job_role + (brief.company_name ? " · " + brief.company_name : "")
+    : "";
+
+  renderTranscript(record.transcript || []);
+}
+
+function renderTranscript(turns) {
+  const host = $("tx");
+  if (!turns.length) {
+    host.innerHTML = '<div class="empty-note">Nothing yet.</div>';
+    return;
+  }
+  const atBottom = host.scrollHeight - host.scrollTop - host.clientHeight < 40;
+  host.innerHTML = turns
+    .map(
+      (t) =>
+        '<div class="t ' + esc(t.role) + '"><div class="who">' +
+        (t.role === "assistant" ? "Alex" : "Candidate") +
+        '</div><div>' + esc(t.text) + "</div></div>"
+    )
+    .join("");
+  if (atBottom) host.scrollTop = host.scrollHeight;
+}
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])
+  );
+}
+
+async function poll() {
+  if (!callId) return;
+  try {
+    const res = await fetch("/api/calls/" + callId);
+    const record = await res.json();
+    renderRecord(record);
+  } catch (e) {
+    /* the page keeps polling; a single failed poll is not worth surfacing */
+  }
+}
+
+async function startCall() {
+  const name = $("name").value.trim();
+  if (!name) {
+    $("name").focus();
+    return;
+  }
+  if (!window.isSecureContext) {
+    setState("this page needs https for mic access — restart with --https", "err");
+    return;
+  }
+  $("start").disabled = true;
+  setState("connecting…", "wait");
+  lastValues = {};
+
+  let call;
+  try {
+    const res = await fetch("/api/calls", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        candidate_name: name,
+        job_role: $("role").value.trim(),
+        company_name: $("company").value.trim(),
+        ask_compensation: $("comp").checked,
+      }),
+    });
+    call = await res.json();
+    if (!res.ok) throw new Error(call.error || "could not start the call");
+  } catch (e) {
+    setState(e.message, "err");
+    $("start").disabled = false;
+    return;
+  }
+
+  callId = call.call_id;
+  room = new LK.Room({ adaptiveStream: false, dynacast: false });
+
+  room.on(LK.RoomEvent.TrackSubscribed, (track) => {
+    if (track.kind === "audio") {
+      const el = track.attach();
+      el.autoplay = true;
+      document.body.appendChild(el);
+      audioEls.push(el);
+    }
+  });
+  room.on(LK.RoomEvent.ParticipantConnected, () => setState("agent on the line", "live"));
+  room.on(LK.RoomEvent.Disconnected, () => finish("call ended"));
+
+  try {
+    await room.connect(call.url, call.token);
+    await room.localParticipant.setMicrophoneEnabled(true);
+  } catch (e) {
+    setState("connect failed: " + e.message, "err");
+    $("start").disabled = false;
+    return;
+  }
+
+  setState(
+    room.numParticipants > 0 ? "agent on the line" : "waiting for the agent…",
+    room.numParticipants > 0 ? "live" : "wait"
+  );
+  $("end").disabled = false;
+  poll();
+  poller = setInterval(poll, 1000);
+}
+
+async function endCall() {
+  $("end").disabled = true;
+  if (room) await room.disconnect();
+  finish("call ended");
+}
+
+function finish(message) {
+  setState(message, null);
+  $("start").disabled = false;
+  $("end").disabled = true;
+  for (const el of audioEls) el.remove();
+  audioEls = [];
+  room = null;
+  // Keep polling for a while: the agent publishes its final record when its
+  // session shuts down, which is a few seconds after the room empties, and
+  // seeing that record is the point of the demo.
+  let left = 45;
+  if (poller) clearInterval(poller);
+  poller = setInterval(() => {
+    poll();
+    if (--left <= 0) clearInterval(poller);
+  }, 1000);
+}
+
+async function workerStatus() {
+  try {
+    const res = await fetch("/api/status");
+    const { worker } = await res.json();
+    if (!worker.managed) {
+      $("wdot").className = "dot";
+      $("wstate").textContent = "run it yourself (--no-agent)";
+      return;
+    }
+    $("wdot").className = "dot " + (worker.running ? "live" : "err");
+    $("wstate").textContent = worker.running
+      ? "running (pid " + worker.pid + ")"
+      : "not running — see the log";
+    $("wtail").textContent = worker.running ? "" : worker.tail || "";
+  } catch (e) {
+    $("wdot").className = "dot err";
+    $("wstate").textContent = "console server unreachable";
+  }
+}
+
+$("start").addEventListener("click", startCall);
+$("end").addEventListener("click", endCall);
+$("name").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !$("start").disabled) startCall();
+});
+window.addEventListener("beforeunload", () => { if (room) room.disconnect(); });
+
+renderRecord({ candidate: {}, status: "", transcript: [] });
+workerStatus();
+setInterval(workerStatus, 4000);
+</script>
+</body>
+</html>
